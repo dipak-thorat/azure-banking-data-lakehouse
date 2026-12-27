@@ -6,6 +6,12 @@
 
 The Azure design tracks immutable ADLS folders in an Azure SQL batch ledger. ADF orchestrates Databricks processing across Bronze, Silver and Gold. Databricks SQL exposes daily totals for reporting.
 
+## Performance and operations
+
+[100,000-row SQL comparison](evidence/README.md) · [Query plans and raw trials](evidence/benchmark.json) · [Terraform monitoring](infra/README.md)
+
+The CI benchmark compares the results of both query plans on each trial. Open the Spark job summary for task counts and shuffle metrics. The monitoring configuration is validated separately from a live deployment.
+
 ## What the demo shows
 
 **Trace customer CUST01.** A segment change arrives out of order. The [SCD Type 2 query](sql/customer_history.sql) uses `LEAD` to close each interval at the next effective date. A transaction on the boundary belongs to the new segment. The local report shows Standard on January 1, Plus on January 2 and Premium on January 3, 2025.

@@ -17,8 +17,12 @@ test_point_in_time_join (test_etl.PipelineTests.test_point_in_time_join) ... ok
 test_replay (test_etl.PipelineTests.test_replay) ... ok
 test_schema_mismatch (test_etl.PipelineTests.test_schema_mismatch) ... ok
 test_scientific_notation_quarantined (test_etl.PipelineTests.test_scientific_notation_quarantined) ... ok
+test_alarm (test_operations.OperationalChecks.test_alarm) ... ok
+test_covering_index (test_operations.OperationalChecks.test_covering_index) ... ok
+test_dashboard (test_operations.OperationalChecks.test_dashboard) ... ok
+test_recorded_experiment (test_operations.OperationalChecks.test_recorded_experiment) ... ok
 
 ----------------------------------------------------------------------
-Ran 19 tests in 0.467s
+Ran 23 tests in 0.396s
 
 OK
