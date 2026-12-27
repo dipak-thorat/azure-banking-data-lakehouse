@@ -1,0 +1,11 @@
+{
+  "id": "transaction_id",
+  "entity": "customer_id",
+  "category": "product_type",
+  "groups": [
+    "Savings",
+    "Credit Card",
+    "Insurance"
+  ],
+  "mode": "file"
+}
