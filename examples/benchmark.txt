@@ -1,3 +1,4 @@
+Rows per run 10000
 Python 3.12.16 SQLite 3.55.0 Linux
-Seconds per load: 0.179 0.1882 0.2192 0.2012 0.2026
-Median 0.2012 s | 49,694 rows/s
+Seconds per load: 0.2262 0.2292 0.2234 0.2191 0.2449
+Median 0.2262 s | 44,201 rows/s

@@ -29,6 +29,18 @@
       "client_copy": {
         "type": "Bool",
         "defaultValue": true
+      },
+      "max_reject_rate": {
+        "type": "String",
+        "defaultValue": "0.25"
+      },
+      "sla_seconds": {
+        "type": "String",
+        "defaultValue": "3600"
+      },
+      "customer_path": {
+        "type": "String",
+        "defaultValue": ""
       }
     },
     "activities": [
@@ -166,6 +178,18 @@
                   },
                   "input_path": {
                     "value": "@concat(pipeline().parameters.lake_root,'/',if(pipeline().parameters.client_copy,concat('bronze/',pipeline().parameters.batch_id),pipeline().parameters.source_folder),'/*.csv')",
+                    "type": "Expression"
+                  },
+                  "max_reject_rate": {
+                    "value": "@pipeline().parameters.max_reject_rate",
+                    "type": "Expression"
+                  },
+                  "sla_seconds": {
+                    "value": "@pipeline().parameters.sla_seconds",
+                    "type": "Expression"
+                  },
+                  "customer_path": {
+                    "value": "@pipeline().parameters.customer_path",
                     "type": "Expression"
                   }
                 }
