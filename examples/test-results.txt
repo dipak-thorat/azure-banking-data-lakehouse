@@ -1,3 +1,4 @@
+test_amount_contract (test_etl.PipelineTests.test_amount_contract) ... ok
 test_changed_file (test_etl.PipelineTests.test_changed_file) ... ok
 test_failure_rollback_and_retry (test_etl.PipelineTests.test_failure_rollback_and_retry) ... ok
 test_full_and_incremental (test_etl.PipelineTests.test_full_and_incremental) ... ok
@@ -5,8 +6,9 @@ test_late_and_stale_transactions (test_etl.PipelineTests.test_late_and_stale_tra
 test_point_in_time_join (test_etl.PipelineTests.test_point_in_time_join) ... ok
 test_replay (test_etl.PipelineTests.test_replay) ... ok
 test_schema_mismatch (test_etl.PipelineTests.test_schema_mismatch) ... ok
+test_scientific_notation_quarantined (test_etl.PipelineTests.test_scientific_notation_quarantined) ... ok
 
 ----------------------------------------------------------------------
-Ran 7 tests in 0.300s
+Ran 9 tests in 0.285s
 
 OK

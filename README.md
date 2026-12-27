@@ -14,6 +14,10 @@ The Azure design tracks immutable ADLS folders in an Azure SQL batch ledger. ADF
 
 Customer history runs locally in SQLite. The Azure notebook covers transaction processing and aggregation.
 
+## Amount validation
+
+Both implementations accept nonnegative decimal amounts with an optional leading plus sign, up to 16 integer digits excluding leading zeros and at most two fractional digits. Values such as `1e3`, `-0` and `1.000` go to quarantine.
+
 ## Run locally
 
 Use Python 3.10+ from the repository root. The scripts use the standard library and synthetic data.

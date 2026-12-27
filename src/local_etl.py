@@ -1,6 +1,7 @@
 """Offline reference implementation: Python + SQLite, no paid Azure account.
 Azure Spark implementation lives in notebooks/etl.py.
 """
+import re
 import argparse, csv, hashlib, json, sqlite3
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -23,6 +24,9 @@ def clean(row):
     day = date.fromisoformat(row["business_date"].strip()).isoformat()
     modified = parse_ts(row["last_modified"])
     raw = row["amount"].strip()
+    # Match the decimal(18,2) contract in the Databricks notebook.
+    if not re.fullmatch(r"[+]?[0-9]+(?:[.][0-9]{1,2})?", raw):
+        raise ValueError("invalid amount format")
     value = Decimal(raw)
     if not value.is_finite() or value < 0 or value >= Decimal("10000000000000000") or value != value.quantize(Decimal(".01")):
         raise ValueError("invalid amount (non-negative decimal with max 2 places)")

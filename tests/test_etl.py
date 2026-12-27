@@ -60,4 +60,26 @@ class PipelineTests(unittest.TestCase):
         self.assertIn(("B011", "Plus", "****01"), rows)
         self.assertIn(("B007", "Premium", "****01"), rows)
 
-if __name__=="__main__":unittest.main()
+
+    def test_amount_contract(self):
+        from local_etl import clean, FIELDS
+        row = dict(zip(FIELDS, ["ID", "A", CONFIG["groups"][0], "2025-01-01",
+                                "1", "2025-01-01T12:00:00"]))
+        for amount in ("1e3", "1.000", "1_000", "-0", ".50", "1.", "10000000000000000", "NaN"):
+            with self.subTest(amount=amount), self.assertRaises(ValueError):
+                clean(dict(row, amount=amount))
+        for amount, cents in (("+12.5", 1250), ("0", 0), ("9999999999999999.99", 10**18-1)):
+            self.assertEqual(clean(dict(row, amount=amount))[4], cents)
+
+    def test_scientific_notation_quarantined(self):
+        self.batch("full")
+        path = Path(self.tmp.name) / "amount.csv"
+        header, row, *_ = (ROOT / "data/incremental.csv").read_text().splitlines()
+        fields = row.split(",")
+        fields[4] = "1e3"
+        path.write_text(header + "\n" + ",".join(fields) + "\n")
+        result = run(self.con, path)
+        self.assertEqual((result["valid"], result["rejected"]), (0, 1))
+
+if __name__ == "__main__":
+    unittest.main()
