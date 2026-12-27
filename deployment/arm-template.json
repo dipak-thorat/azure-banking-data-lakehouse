@@ -1,0 +1,549 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "factoryName": {
+      "type": "string"
+    },
+    "workspaceUrl": {
+      "type": "string"
+    },
+    "workspaceResourceId": {
+      "type": "string"
+    },
+    "clusterId": {
+      "type": "string"
+    },
+    "storageAccount": {
+      "type": "string"
+    },
+    "container": {
+      "type": "string"
+    },
+    "controlServer": {
+      "type": "string"
+    },
+    "controlDatabase": {
+      "type": "string"
+    },
+    "catalog": {
+      "type": "string"
+    },
+    "schema": {
+      "type": "string"
+    },
+    "notebookPath": {
+      "type": "string"
+    },
+    "clientStorageAccount": {
+      "type": "string"
+    },
+    "clientContainer": {
+      "type": "string"
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.DataFactory/factories",
+      "apiVersion": "2018-06-01",
+      "name": "[parameters('factoryName')]",
+      "location": "[resourceGroup().location]",
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "properties": {}
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/linkedServices",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/LS_Storage')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories',parameters('factoryName'))]"
+      ],
+      "properties": {
+        "type": "AzureBlobFS",
+        "typeProperties": {
+          "url": "[concat('https://',parameters('storageAccount'),'.dfs.core.windows.net')]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/linkedServices",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/LS_Control')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories',parameters('factoryName'))]"
+      ],
+      "properties": {
+        "type": "AzureSqlDatabase",
+        "typeProperties": {
+          "server": "[parameters('controlServer')]",
+          "database": "[parameters('controlDatabase')]",
+          "authenticationType": "SystemAssignedManagedIdentity",
+          "encrypt": "mandatory",
+          "trustServerCertificate": false
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/linkedServices",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/LS_Databricks')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories',parameters('factoryName'))]"
+      ],
+      "properties": {
+        "type": "AzureDatabricks",
+        "typeProperties": {
+          "domain": "[parameters('workspaceUrl')]",
+          "authentication": "MSI",
+          "workspaceResourceId": "[parameters('workspaceResourceId')]",
+          "existingClusterId": "[parameters('clusterId')]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/datasets",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/DS_Control')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories',parameters('factoryName'))]",
+        "[resourceId('Microsoft.DataFactory/factories/linkedServices',parameters('factoryName'),'LS_Control')]"
+      ],
+      "properties": {
+        "linkedServiceName": {
+          "referenceName": "LS_Control",
+          "type": "LinkedServiceReference"
+        },
+        "type": "AzureSqlTable",
+        "typeProperties": {
+          "schema": "dbo",
+          "table": "file_batch"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/linkedServices",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/LS_ClientStorage')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories',parameters('factoryName'))]"
+      ],
+      "properties": {
+        "type": "AzureBlobFS",
+        "typeProperties": {
+          "url": "[concat('https://',parameters('clientStorageAccount'),'.dfs.core.windows.net')]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/datasets",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/DS_ClientFiles')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories',parameters('factoryName'))]",
+        "[resourceId('Microsoft.DataFactory/factories/linkedServices',parameters('factoryName'),'LS_ClientStorage')]"
+      ],
+      "properties": {
+        "linkedServiceName": {
+          "referenceName": "LS_ClientStorage",
+          "type": "LinkedServiceReference"
+        },
+        "type": "Binary",
+        "typeProperties": {
+          "location": {
+            "type": "AzureBlobFSLocation",
+            "fileSystem": "[parameters('clientContainer')]",
+            "folderPath": {
+              "value": "@dataset().folder",
+              "type": "Expression"
+            }
+          }
+        },
+        "parameters": {
+          "folder": {
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/datasets",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/DS_OwnFiles')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories',parameters('factoryName'))]",
+        "[resourceId('Microsoft.DataFactory/factories/linkedServices',parameters('factoryName'),'LS_Storage')]"
+      ],
+      "properties": {
+        "linkedServiceName": {
+          "referenceName": "LS_Storage",
+          "type": "LinkedServiceReference"
+        },
+        "type": "Binary",
+        "typeProperties": {
+          "location": {
+            "type": "AzureBlobFSLocation",
+            "fileSystem": "[parameters('container')]",
+            "folderPath": {
+              "value": "@dataset().folder",
+              "type": "Expression"
+            }
+          }
+        },
+        "parameters": {
+          "folder": {
+            "type": "String"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/pipelines",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/PL_LandBankFiles')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories',parameters('factoryName'))]",
+        "[resourceId('Microsoft.DataFactory/factories/datasets',parameters('factoryName'),'DS_ClientFiles')]",
+        "[resourceId('Microsoft.DataFactory/factories/datasets',parameters('factoryName'),'DS_OwnFiles')]"
+      ],
+      "properties": {
+        "parameters": {
+          "catalog": {
+            "type": "String",
+            "defaultValue": "[parameters('catalog')]"
+          },
+          "schema": {
+            "type": "String",
+            "defaultValue": "[parameters('schema')]"
+          },
+          "notebookPath": {
+            "type": "String",
+            "defaultValue": "[parameters('notebookPath')]"
+          },
+          "lake_root": {
+            "type": "String",
+            "defaultValue": "[concat('abfss://',parameters('container'),'@',parameters('storageAccount'),'.dfs.core.windows.net')]"
+          },
+          "batch_id": {
+            "type": "String",
+            "defaultValue": "full"
+          },
+          "source_folder": {
+            "type": "String",
+            "defaultValue": "full"
+          },
+          "client_copy": {
+            "type": "Bool",
+            "defaultValue": true
+          }
+        },
+        "activities": [
+          {
+            "name": "CopyIfClient",
+            "type": "IfCondition",
+            "dependsOn": [],
+            "typeProperties": {
+              "expression": {
+                "value": "@pipeline().parameters.client_copy",
+                "type": "Expression"
+              },
+              "ifTrueActivities": [
+                {
+                  "name": "CopyClientFiles",
+                  "type": "Copy",
+                  "dependsOn": [],
+                  "policy": {
+                    "timeout": "0.02:00:00",
+                    "retry": 1,
+                    "retryIntervalInSeconds": 30,
+                    "secureInput": false,
+                    "secureOutput": false
+                  },
+                  "typeProperties": {
+                    "source": {
+                      "type": "BinarySource",
+                      "storeSettings": {
+                        "type": "AzureBlobFSReadSettings",
+                        "recursive": false,
+                        "wildcardFileName": "*.csv"
+                      }
+                    },
+                    "sink": {
+                      "type": "BinarySink",
+                      "storeSettings": {
+                        "type": "AzureBlobFSWriteSettings",
+                        "copyBehavior": "PreserveHierarchy"
+                      }
+                    },
+                    "enableStaging": false
+                  },
+                  "inputs": [
+                    {
+                      "referenceName": "DS_ClientFiles",
+                      "type": "DatasetReference",
+                      "parameters": {
+                        "folder": {
+                          "value": "@pipeline().parameters.source_folder",
+                          "type": "Expression"
+                        }
+                      }
+                    }
+                  ],
+                  "outputs": [
+                    {
+                      "referenceName": "DS_OwnFiles",
+                      "type": "DatasetReference",
+                      "parameters": {
+                        "folder": {
+                          "value": "@concat('bronze/',pipeline().parameters.batch_id)",
+                          "type": "Expression"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "ifFalseActivities": []
+            }
+          }
+        ],
+        "annotations": [
+          "Copy only when files are on client storage"
+        ],
+        "concurrency": 1
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/pipelines",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/PL_Main')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories',parameters('factoryName'))]",
+        "[resourceId('Microsoft.DataFactory/factories/linkedServices',parameters('factoryName'),'LS_Databricks')]",
+        "[resourceId('Microsoft.DataFactory/factories/datasets',parameters('factoryName'),'DS_Control')]",
+        "[resourceId('Microsoft.DataFactory/factories/pipelines',parameters('factoryName'),'PL_LandBankFiles')]"
+      ],
+      "properties": {
+        "parameters": {
+          "catalog": {
+            "type": "String",
+            "defaultValue": "[parameters('catalog')]"
+          },
+          "schema": {
+            "type": "String",
+            "defaultValue": "[parameters('schema')]"
+          },
+          "notebookPath": {
+            "type": "String",
+            "defaultValue": "[parameters('notebookPath')]"
+          },
+          "lake_root": {
+            "type": "String",
+            "defaultValue": "[concat('abfss://',parameters('container'),'@',parameters('storageAccount'),'.dfs.core.windows.net')]"
+          },
+          "batch_id": {
+            "type": "String",
+            "defaultValue": "full"
+          },
+          "source_folder": {
+            "type": "String",
+            "defaultValue": "full"
+          },
+          "client_copy": {
+            "type": "Bool",
+            "defaultValue": true
+          }
+        },
+        "activities": [
+          {
+            "name": "CheckBatch",
+            "type": "Lookup",
+            "dependsOn": [],
+            "policy": {
+              "timeout": "0.02:00:00",
+              "retry": 1,
+              "retryIntervalInSeconds": 30,
+              "secureInput": false,
+              "secureOutput": false
+            },
+            "typeProperties": {
+              "source": {
+                "type": "AzureSqlSource",
+                "sqlReaderStoredProcedureName": "dbo.get_file_batch",
+                "storedProcedureParameters": {
+                  "batch_id": {
+                    "type": "String",
+                    "value": {
+                      "value": "@pipeline().parameters.batch_id",
+                      "type": "Expression"
+                    }
+                  }
+                }
+              },
+              "dataset": {
+                "referenceName": "DS_Control",
+                "type": "DatasetReference"
+              },
+              "firstRowOnly": true
+            }
+          },
+          {
+            "name": "IfUnprocessed",
+            "type": "IfCondition",
+            "dependsOn": [
+              {
+                "activity": "CheckBatch",
+                "dependencyConditions": [
+                  "Succeeded"
+                ]
+              }
+            ],
+            "typeProperties": {
+              "expression": {
+                "value": "@equals(activity('CheckBatch').output.firstRow.completed,0)",
+                "type": "Expression"
+              },
+              "ifTrueActivities": [
+                {
+                  "name": "Land",
+                  "type": "ExecutePipeline",
+                  "dependsOn": [],
+                  "typeProperties": {
+                    "pipeline": {
+                      "referenceName": "PL_LandBankFiles",
+                      "type": "PipelineReference"
+                    },
+                    "waitOnCompletion": true,
+                    "parameters": {
+                      "catalog": {
+                        "value": "@pipeline().parameters.catalog",
+                        "type": "Expression"
+                      },
+                      "schema": {
+                        "value": "@pipeline().parameters.schema",
+                        "type": "Expression"
+                      },
+                      "notebookPath": {
+                        "value": "@pipeline().parameters.notebookPath",
+                        "type": "Expression"
+                      },
+                      "lake_root": {
+                        "value": "@pipeline().parameters.lake_root",
+                        "type": "Expression"
+                      },
+                      "batch_id": {
+                        "value": "@pipeline().parameters.batch_id",
+                        "type": "Expression"
+                      },
+                      "source_folder": {
+                        "value": "@pipeline().parameters.source_folder",
+                        "type": "Expression"
+                      },
+                      "client_copy": {
+                        "value": "@pipeline().parameters.client_copy",
+                        "type": "Expression"
+                      }
+                    }
+                  }
+                },
+                {
+                  "name": "Transform",
+                  "type": "DatabricksNotebook",
+                  "dependsOn": [
+                    {
+                      "activity": "Land",
+                      "dependencyConditions": [
+                        "Succeeded"
+                      ]
+                    }
+                  ],
+                  "policy": {
+                    "timeout": "0.02:00:00",
+                    "retry": 1,
+                    "retryIntervalInSeconds": 30,
+                    "secureInput": false,
+                    "secureOutput": false
+                  },
+                  "typeProperties": {
+                    "notebookPath": {
+                      "value": "@pipeline().parameters.notebookPath",
+                      "type": "Expression"
+                    },
+                    "baseParameters": {
+                      "catalog": {
+                        "value": "@pipeline().parameters.catalog",
+                        "type": "Expression"
+                      },
+                      "schema": {
+                        "value": "@pipeline().parameters.schema",
+                        "type": "Expression"
+                      },
+                      "lake_root": {
+                        "value": "@pipeline().parameters.lake_root",
+                        "type": "Expression"
+                      },
+                      "mode": "csv",
+                      "run_id": {
+                        "value": "@pipeline().RunId",
+                        "type": "Expression"
+                      },
+                      "input_path": {
+                        "value": "@concat(pipeline().parameters.lake_root,'/',if(pipeline().parameters.client_copy,concat('bronze/',pipeline().parameters.batch_id),pipeline().parameters.source_folder),'/*.csv')",
+                        "type": "Expression"
+                      }
+                    }
+                  },
+                  "linkedServiceName": {
+                    "referenceName": "LS_Databricks",
+                    "type": "LinkedServiceReference"
+                  }
+                },
+                {
+                  "name": "CommitBatch",
+                  "type": "SqlServerStoredProcedure",
+                  "dependsOn": [
+                    {
+                      "activity": "Transform",
+                      "dependencyConditions": [
+                        "Succeeded"
+                      ]
+                    }
+                  ],
+                  "policy": {
+                    "timeout": "0.02:00:00",
+                    "retry": 1,
+                    "retryIntervalInSeconds": 30,
+                    "secureInput": false,
+                    "secureOutput": false
+                  },
+                  "typeProperties": {
+                    "storedProcedureName": "dbo.commit_file_batch",
+                    "storedProcedureParameters": {
+                      "batch_id": {
+                        "value": {
+                          "value": "@pipeline().parameters.batch_id",
+                          "type": "Expression"
+                        },
+                        "type": "String"
+                      }
+                    }
+                  },
+                  "linkedServiceName": {
+                    "referenceName": "LS_Control",
+                    "type": "LinkedServiceReference"
+                  }
+                }
+              ],
+              "ifFalseActivities": []
+            }
+          }
+        ],
+        "concurrency": 1,
+        "annotations": [
+          "Portfolio sample; run with environment-specific permissions"
+        ]
+      }
+    }
+  ]
+}

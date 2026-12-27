@@ -1,0 +1,6 @@
+transaction_id,customer_id,product_type,business_date,amount,last_modified
+B001,CUST01,Savings,2025-01-01,125.00,2025-01-03T09:00:00
+B006,CUST02,Credit Card,2025-01-03,30.00,2025-01-03T10:00:00
+B007,CUST03,Insurance,2025-01-03,60.00,2025-01-03T10:30:00
+B006,CUST02,Credit Card,2025-01-03,30.00,2025-01-03T10:00:00
+B008,CUST03,Insurance,2025-01-03,-20.00,2025-01-03T11:00:00

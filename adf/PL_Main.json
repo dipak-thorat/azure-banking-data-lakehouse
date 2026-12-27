@@ -1,0 +1,223 @@
+{
+  "name": "PL_Main",
+  "properties": {
+    "parameters": {
+      "catalog": {
+        "type": "String",
+        "defaultValue": "[parameters('catalog')]"
+      },
+      "schema": {
+        "type": "String",
+        "defaultValue": "[parameters('schema')]"
+      },
+      "notebookPath": {
+        "type": "String",
+        "defaultValue": "[parameters('notebookPath')]"
+      },
+      "lake_root": {
+        "type": "String",
+        "defaultValue": "[concat('abfss://',parameters('container'),'@',parameters('storageAccount'),'.dfs.core.windows.net')]"
+      },
+      "batch_id": {
+        "type": "String",
+        "defaultValue": "full"
+      },
+      "source_folder": {
+        "type": "String",
+        "defaultValue": "full"
+      },
+      "client_copy": {
+        "type": "Bool",
+        "defaultValue": true
+      }
+    },
+    "activities": [
+      {
+        "name": "CheckBatch",
+        "type": "Lookup",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.02:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "typeProperties": {
+          "source": {
+            "type": "AzureSqlSource",
+            "sqlReaderStoredProcedureName": "dbo.get_file_batch",
+            "storedProcedureParameters": {
+              "batch_id": {
+                "type": "String",
+                "value": {
+                  "value": "@pipeline().parameters.batch_id",
+                  "type": "Expression"
+                }
+              }
+            }
+          },
+          "dataset": {
+            "referenceName": "DS_Control",
+            "type": "DatasetReference"
+          },
+          "firstRowOnly": true
+        }
+      },
+      {
+        "name": "IfUnprocessed",
+        "type": "IfCondition",
+        "dependsOn": [
+          {
+            "activity": "CheckBatch",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "expression": {
+            "value": "@equals(activity('CheckBatch').output.firstRow.completed,0)",
+            "type": "Expression"
+          },
+          "ifTrueActivities": [
+            {
+              "name": "Land",
+              "type": "ExecutePipeline",
+              "dependsOn": [],
+              "typeProperties": {
+                "pipeline": {
+                  "referenceName": "PL_LandBankFiles",
+                  "type": "PipelineReference"
+                },
+                "waitOnCompletion": true,
+                "parameters": {
+                  "catalog": {
+                    "value": "@pipeline().parameters.catalog",
+                    "type": "Expression"
+                  },
+                  "schema": {
+                    "value": "@pipeline().parameters.schema",
+                    "type": "Expression"
+                  },
+                  "notebookPath": {
+                    "value": "@pipeline().parameters.notebookPath",
+                    "type": "Expression"
+                  },
+                  "lake_root": {
+                    "value": "@pipeline().parameters.lake_root",
+                    "type": "Expression"
+                  },
+                  "batch_id": {
+                    "value": "@pipeline().parameters.batch_id",
+                    "type": "Expression"
+                  },
+                  "source_folder": {
+                    "value": "@pipeline().parameters.source_folder",
+                    "type": "Expression"
+                  },
+                  "client_copy": {
+                    "value": "@pipeline().parameters.client_copy",
+                    "type": "Expression"
+                  }
+                }
+              }
+            },
+            {
+              "name": "Transform",
+              "type": "DatabricksNotebook",
+              "dependsOn": [
+                {
+                  "activity": "Land",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "policy": {
+                "timeout": "0.02:00:00",
+                "retry": 1,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "typeProperties": {
+                "notebookPath": {
+                  "value": "@pipeline().parameters.notebookPath",
+                  "type": "Expression"
+                },
+                "baseParameters": {
+                  "catalog": {
+                    "value": "@pipeline().parameters.catalog",
+                    "type": "Expression"
+                  },
+                  "schema": {
+                    "value": "@pipeline().parameters.schema",
+                    "type": "Expression"
+                  },
+                  "lake_root": {
+                    "value": "@pipeline().parameters.lake_root",
+                    "type": "Expression"
+                  },
+                  "mode": "csv",
+                  "run_id": {
+                    "value": "@pipeline().RunId",
+                    "type": "Expression"
+                  },
+                  "input_path": {
+                    "value": "@concat(pipeline().parameters.lake_root,'/',if(pipeline().parameters.client_copy,concat('bronze/',pipeline().parameters.batch_id),pipeline().parameters.source_folder),'/*.csv')",
+                    "type": "Expression"
+                  }
+                }
+              },
+              "linkedServiceName": {
+                "referenceName": "LS_Databricks",
+                "type": "LinkedServiceReference"
+              }
+            },
+            {
+              "name": "CommitBatch",
+              "type": "SqlServerStoredProcedure",
+              "dependsOn": [
+                {
+                  "activity": "Transform",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "policy": {
+                "timeout": "0.02:00:00",
+                "retry": 1,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "typeProperties": {
+                "storedProcedureName": "dbo.commit_file_batch",
+                "storedProcedureParameters": {
+                  "batch_id": {
+                    "value": {
+                      "value": "@pipeline().parameters.batch_id",
+                      "type": "Expression"
+                    },
+                    "type": "String"
+                  }
+                }
+              },
+              "linkedServiceName": {
+                "referenceName": "LS_Control",
+                "type": "LinkedServiceReference"
+              }
+            }
+          ],
+          "ifFalseActivities": []
+        }
+      }
+    ],
+    "concurrency": 1,
+    "annotations": [
+      "Portfolio sample; run with environment-specific permissions"
+    ]
+  }
+}
