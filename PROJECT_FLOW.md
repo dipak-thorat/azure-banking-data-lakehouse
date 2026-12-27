@@ -137,3 +137,66 @@ B009 has an old timestamp but a previously unseen ID. A global latest timestamp 
 - Inspect the Spark window sort and the join by customer for skew. Monitor rejected rows, unmatched facts, duplicate fact keys and batch age. [Delta tests](integration/test_delta.py) illustrate the late correction.
 
 **Separate streaming example.** [stream.py](integration/stream.py) uses an event-time watermark for deduplication. The batch history calculation relies on effective dates and can revise older classifications.
+
+<!-- controls -->
+## Release controls
+
+### How do you repair a late segment change safely?
+
+The SQLite example commits the corrected interval and a repair request together. A simulated crash leaves B003 in the old published snapshot. The retry rebuilds only the changed customer’s transactions, moves B003 from Standard to Plus and removes the request in the same transaction. A second retry has no work. The total remains 13 distinct transactions.
+
+[Selective repair](src/repair.py) · [Reporting grants](sql/report_access.sql) · [Delta recovery test](integration/test_delta.py)
+
+```bash
+python tests/test_controls.py
+```
+
+**Observed local output** · Python 3.12, synthetic data. Timing varies.
+
+```text
+test_mask (__main__.Controls.test_mask) ... ok
+test_repair_only_changed_customer (__main__.Controls.test_repair_only_changed_customer) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.009s
+
+OK
+```
+
+The Delta path retains the complete input for safe deletion of obsolete facts. It updates matched rows only when a key or value changes. Its integration test fails after the dimension commit and replays the two merges. These are separate commits. Keep reporting on a known good snapshot during recovery.
+
+The reporting example assumes a dedicated reporting schema. Review inherited grants first. The analyst group receives access to the aggregate activity view. It omits customer identifiers. Small groups can still disclose information. The local masked_activity view displays only the last two customer characters. Tests check every masked ID.
+
+### Banking reporting model
+
+Each fact represents one transaction. The customer dimension stores historical versions. The day and product dimensions are reporting views.
+
+```mermaid
+erDiagram
+    DIM_CUSTOMER ||--o{ FACT_ACTIVITY : classifies
+    DIM_CUSTOMER {
+        string customer_sk PK
+        string customer_id
+        string segment
+        date valid_from
+        date valid_to
+        boolean is_current
+    }
+    FACT_ACTIVITY {
+        string transaction_id PK
+        string customer_sk FK
+        date business_date
+        string product_type
+        decimal amount
+    }
+    DIM_DAY ||--o{ FACT_ACTIVITY : dates
+    DIM_PRODUCT ||--o{ FACT_ACTIVITY : categorizes
+    DIM_DAY {
+        date business_date PK
+        int calendar_year
+        int month_number
+    }
+    DIM_PRODUCT {
+        string product_type PK
+    }
+```

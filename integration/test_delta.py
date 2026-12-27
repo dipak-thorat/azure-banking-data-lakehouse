@@ -84,6 +84,8 @@ class DeltaPipeline(unittest.TestCase):
         initial = self.spark.table("fact_test").join(self.spark.table("dim_test"), "customer_sk")
         self.assertEqual(initial.filter("transaction_id='B003'").first().segment, "Standard")
         snapshot = sales.dropDuplicates([ID])
+        with self.assertRaisesRegex(RuntimeError, "after dimension commit"):
+            publish_customers(self.spark, changes, snapshot, "dim_test", "fact_test", fail_after_dim=True)
         publish_customers(self.spark, changes, snapshot, "dim_test", "fact_test")
         counts = self.spark.table("fact_test").agg(F.count("*"), F.countDistinct(ID)).first()
         self.assertEqual(tuple(counts), (snapshot.count(),) * 2)

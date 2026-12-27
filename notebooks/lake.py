@@ -77,7 +77,7 @@ def customer_history(changes):
             .withColumn("customer_sk", F.sha2(F.to_json(F.struct("customer_id", "valid_from")), 256)))
 
 
-def publish_customers(spark, changes, silver, dimension, fact):
+def publish_customers(spark, changes, silver, dimension, fact, fail_after_dim=False):
     # changes must be the complete effective-date feed, including late corrections.
     history = customer_history(changes)
     if not history.limit(1).count():
@@ -96,11 +96,13 @@ def publish_customers(spark, changes, silver, dimension, fact):
         history.limit(0).write.format("delta").saveAsTable(dimension)
     (DeltaTable.forName(spark, dimension).alias("t").merge(history.alias("s"), "s.customer_sk=t.customer_sk")
      .whenMatchedUpdateAll().whenNotMatchedInsertAll().execute())
+    if fail_after_dim:
+        raise RuntimeError("after dimension commit")
     # Silver is the complete current snapshot. Re-key facts after late changes
     # and remove obsolete rows in one Delta transaction.
     if not spark.catalog.tableExists(fact):
         joined.limit(0).write.format("delta").saveAsTable(fact)
     (DeltaTable.forName(spark, fact).alias("t")
      .merge(joined.alias("s"), "s.transaction_id=t.transaction_id")
-     .whenMatchedUpdateAll().whenNotMatchedInsertAll()
+     .whenMatchedUpdateAll(condition="NOT (s.customer_sk <=> t.customer_sk AND s.amount <=> t.amount AND s.product_type <=> t.product_type AND s.business_date <=> t.business_date)").whenNotMatchedInsertAll()
      .whenNotMatchedBySourceDelete().execute())

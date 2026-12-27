@@ -1,0 +1,27 @@
+erDiagram
+    DIM_CUSTOMER ||--o{ FACT_ACTIVITY : classifies
+    DIM_CUSTOMER {
+        string customer_sk PK
+        string customer_id
+        string segment
+        date valid_from
+        date valid_to
+        boolean is_current
+    }
+    FACT_ACTIVITY {
+        string transaction_id PK
+        string customer_sk FK
+        date business_date
+        string product_type
+        decimal amount
+    }
+    DIM_DAY ||--o{ FACT_ACTIVITY : dates
+    DIM_PRODUCT ||--o{ FACT_ACTIVITY : categorizes
+    DIM_DAY {
+        date business_date PK
+        int calendar_year
+        int month_number
+    }
+    DIM_PRODUCT {
+        string product_type PK
+    }

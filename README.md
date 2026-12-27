@@ -8,6 +8,13 @@
 
 The Azure design tracks immutable ADLS folders in an Azure SQL batch ledger. ADF orchestrates Databricks processing across Bronze, Silver and Gold. Databricks SQL exposes daily totals for reporting.
 
+<!-- controls -->
+**26 local tests passed** · [Failure and recovery example](PROJECT_FLOW.md#release-controls) · [Test code](tests/test_controls.py)
+
+How do you repair a late segment change safely? The SQLite example commits the corrected interval and a repair request together. A simulated crash leaves B003 in the old published snapshot. The retry rebuilds only the changed customer’s transactions, moves B003 from Standard to Plus and removes the request in the same transaction. A second retry has no work. The total remains 13 distinct transactions.
+
+<!-- end controls -->
+
 ## Detailed workflow
 
 [![Azure Banking Data Lakehouse flowchart with decisions and recovery paths](workflow.svg)](workflow.svg)
@@ -181,7 +188,7 @@ python -m unittest discover -s tests -v
 **Observed output summary**
 
 ```text
-Ran 24 tests in 0.496s
+Ran 26 tests in 0.475s
 
 OK
 ```
