@@ -14,23 +14,23 @@ class PipelineTests(unittest.TestCase):
         return run(self.con,ROOT/"data"/(name+".csv"),**kwargs)
     def test_full_and_incremental(self):
         a=self.batch("full")
-        self.assertEqual((a["raw"],a["valid"],a["rejected"],a["duplicates"],a["silver_count"],a["silver_total_cents"]),(6,5,1,1,4,41575))
+        self.assertEqual((a["raw"],a["valid"],a["rejected"],a["duplicates"],a["silver_count"],a["silver_total_cents"]),(12, 11, 1, 1, 10, 131725))
         b=self.batch("incremental")
-        self.assertEqual((b["raw"],b["valid"],b["rejected"],b["duplicates"],b["silver_count"],b["silver_total_cents"]),(5,4,1,1,6,53075))
-        self.assertEqual(self.con.execute("SELECT SUM(total_cents) FROM gold").fetchone()[0],53075)
+        self.assertEqual((b["raw"],b["valid"],b["rejected"],b["duplicates"],b["silver_count"],b["silver_total_cents"]),(8, 7, 1, 2, 13, 244000))
+        self.assertEqual(self.con.execute("SELECT SUM(total_cents) FROM gold").fetchone()[0],244000)
     def test_replay(self):
         self.batch("full"); self.batch("incremental")
         self.assertEqual(self.batch("incremental")["status"],"SKIPPED")
-        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM silver").fetchone()[0],6)
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM silver").fetchone()[0],13)
     def test_failure_rollback_and_retry(self):
         self.batch("full")
         before=self.con.execute("SELECT * FROM control").fetchall()
         with self.assertRaises(RuntimeError):
             self.batch("incremental",fail=True)
         self.assertEqual(self.con.execute("SELECT * FROM control").fetchall(),before)
-        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM silver").fetchone()[0],4)
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM silver").fetchone()[0],10)
         self.assertEqual(self.con.execute("SELECT COUNT(*) FROM audit").fetchone()[0],1)
-        self.assertEqual(self.batch("incremental")["silver_count"],6)
+        self.assertEqual(self.batch("incremental")["silver_count"],13)
     def test_schema_mismatch(self):
         bad=Path(self.tmp.name)/"bad.csv";bad.write_text("wrong,columns\n1,2\n")
         with self.assertRaises(ValueError):run(self.con,bad)
@@ -40,4 +40,24 @@ class PipelineTests(unittest.TestCase):
         path=Path(self.tmp.name)/"full.csv"
         path.write_bytes((ROOT/"data/full.csv").read_bytes()+b"\n")
         with self.assertRaises(ValueError):run(self.con,path)
+
+    def test_late_and_stale_transactions(self):
+        self.batch("full")
+        self.batch("incremental")
+        rows = dict(self.con.execute("SELECT id, amount_cents FROM silver"))
+        self.assertEqual((rows["B009"], rows["B001"]), (87550, 12500))
+
+    def test_point_in_time_join(self):
+        from history import build_history
+        self.batch("full")
+        self.batch("incremental")
+        build_history(self.con)
+        rows = self.con.execute("SELECT id, segment, masked_customer FROM masked_activity").fetchall()
+        self.assertEqual(len(rows), 13)
+        self.assertTrue(all(segment and masked.startswith("****") for _, segment, masked in rows))
+        self.assertIn(("B001", "Standard", "****01"), rows)
+        self.assertIn(("B003", "Plus", "****01"), rows)
+        self.assertIn(("B011", "Plus", "****01"), rows)
+        self.assertIn(("B007", "Premium", "****01"), rows)
+
 if __name__=="__main__":unittest.main()

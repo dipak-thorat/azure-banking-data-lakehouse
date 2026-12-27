@@ -1,14 +1,12 @@
 test_changed_file (test_etl.PipelineTests.test_changed_file) ... ok
 test_failure_rollback_and_retry (test_etl.PipelineTests.test_failure_rollback_and_retry) ... ok
 test_full_and_incremental (test_etl.PipelineTests.test_full_and_incremental) ... ok
+test_late_and_stale_transactions (test_etl.PipelineTests.test_late_and_stale_transactions) ... ok
+test_point_in_time_join (test_etl.PipelineTests.test_point_in_time_join) ... ok
 test_replay (test_etl.PipelineTests.test_replay) ... ok
 test_schema_mismatch (test_etl.PipelineTests.test_schema_mismatch) ... ok
 
 ----------------------------------------------------------------------
-Ran 5 tests in 0.122s
+Ran 7 tests in 0.300s
 
 OK
-
-Local run:
-{"batch": "full.csv", "status": "SUCCESS", "raw": 6, "valid": 5, "rejected": 1, "duplicates": 1, "silver_count": 4, "silver_total_cents": 41575, "watermark": "1900-01-01T00:00:00"}
-{"batch": "incremental.csv", "status": "SUCCESS", "raw": 5, "valid": 4, "rejected": 1, "duplicates": 1, "silver_count": 6, "silver_total_cents": 53075, "watermark": "1900-01-01T00:00:00"}

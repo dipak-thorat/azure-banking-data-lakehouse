@@ -1,0 +1,8 @@
+customer_id,segment,valid_from
+CUST01,Standard,2024-01-01
+CUST01,Premium,2025-01-03
+CUST01,Plus,2025-01-02
+CUST02,Standard,2024-01-01
+CUST03,Premium,2024-01-01
+CUST04,Plus,2024-01-01
+CUST00,Standard,2024-01-01

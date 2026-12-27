@@ -1,7 +1,8 @@
 business_date,product_type,record_count,total_cents
+2024-12-30,Insurance,1,87550
 2025-01-01,Credit Card,1,4050
 2025-01-01,Savings,1,12500
 2025-01-02,Insurance,1,7525
-2025-01-02,Savings,1,20000
+2025-01-02,Savings,7,123375
 2025-01-03,Credit Card,1,3000
 2025-01-03,Insurance,1,6000
