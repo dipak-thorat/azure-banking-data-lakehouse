@@ -107,7 +107,7 @@ def _load(con, file, fail, max_reject_rate):
             raise ValueError("Previously processed file changed; use a new immutable batch name")
         return {"batch":batch, "status":"SKIPPED"}
     with io.StringIO(payload.decode("utf-8"), newline="") as f:
-        reader = csv.DictReader(f)
+        reader = csv.DictReader(f, strict=True)
         if reader.fieldnames != FIELDS:
             raise ValueError("Schema mismatch: " + str(reader.fieldnames))
         rows = list(reader)
@@ -115,10 +115,7 @@ def _load(con, file, fail, max_reject_rate):
             if None in row or None in row.values():
                 raise ValueError(f"Schema mismatch at record {line}")
     old = con.execute("SELECT watermark FROM control WHERE id=1").fetchone()[0]
-    # Source timestamp is mandatory for watermark mode, even for rejected business data.
-    if CONFIG["mode"] == "watermark":
-        rows = [r for r in rows if parse_ts(r["last_modified"]) > old]
-    upper = max([old] + [parse_ts(r["last_modified"]) for r in rows]) if CONFIG["mode"] == "watermark" else old
+    upper = old
     winners, rejected, valid = {}, [], 0
     for n,row in enumerate(rows, 1):
         try:
@@ -127,6 +124,9 @@ def _load(con, file, fail, max_reject_rate):
             rejected.append((batch,n,json.dumps(row),str(exc)))
             continue
         remember(con, item)
+        # Only accepted records can advance the local source checkpoint.
+        if CONFIG["mode"] == "watermark":
+            upper = max(upper, item[5])
         valid += 1
         if item[0] not in winners or item[5] > winners[item[0]][5]:
             winners[item[0]] = item

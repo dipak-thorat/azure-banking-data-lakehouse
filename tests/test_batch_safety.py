@@ -90,3 +90,24 @@ class BatchSafety(unittest.TestCase):
             expected = json.loads(path.read_text())
             pipeline = next(r for r in template["resources"] if f"/{path.stem}'" in r["name"])
             self.assertEqual(expected["properties"], pipeline["properties"])
+
+    def test_bad_timestamp_is_quarantined(self):
+        invalid = [*self.row[:-1], "bad-time"]
+        good = ["NEW", *self.row[1:]]
+        result = run(self.db, self.batch(good, invalid), max_reject_rate=0.5)
+        self.assertEqual((result["valid"], result["rejected"]), (1, 1))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM rejects WHERE batch='delta.csv'").fetchone()[0], 1)
+
+    def test_rejected_future_row_cannot_advance_watermark(self):
+        invalid = [*self.row[:-2], "-1", "2099-12-31T23:59:59"]
+        valid = ["NEW", *self.row[1:-1], "2026-02-01T00:00:00"]
+        result = run(self.db, self.batch(valid, invalid))
+        self.assertEqual(result["watermark"], "1900-01-01T00:00:00")
+
+    def test_optional_watermark_keeps_late_keys(self):
+        from unittest.mock import patch
+        with patch.dict(CONFIG, mode="watermark"):
+            run(self.db, self.batch([*self.row[:-1], "2026-01-01T00:00:00"], name="new.csv"))
+            result = run(self.db, self.batch(["LATE", *self.row[1:]]))
+            self.assertEqual(result["watermark"], "2026-01-01T00:00:00")
+            self.assertEqual(result["valid"], 1)
