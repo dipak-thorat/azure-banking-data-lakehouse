@@ -2,6 +2,8 @@
 
 [![Pipeline checks](https://github.com/thoratdataengineer-gif/azure-banking-data-lakehouse/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/thoratdataengineer-gif/azure-banking-data-lakehouse/actions/workflows/ci.yml) · [Dipak Thorat](https://www.linkedin.com/in/dipak-thorat-12aug91/)
 
+**[Project flow and worked example](PROJECT_FLOW.md)** · See why B003 changes customer segment while the transaction amount stays fixed.
+
 **Which customer segment applied when a late transaction occurred?**
 
 The Azure design tracks immutable ADLS folders in an Azure SQL batch ledger. ADF orchestrates Databricks processing across Bronze, Silver and Gold. Databricks SQL exposes daily totals for reporting.
