@@ -8,25 +8,28 @@
 
 ## 1. Follow the batch
 
-Follow the numbered steps down each panel. Side branches show controls, exceptions and recovery. The architecture describes the intended deployment. Sample results use synthetic records.
+[![Azure Banking Data Lakehouse flowchart with decisions and recovery paths](workflow.svg)](workflow.svg)
 
-### 1. Register and land the batch
+[Open the full-size flowchart](workflow.svg) · [adf/PL_Main.json](adf/PL_Main.json) · [notebooks/lake.py](notebooks/lake.py) · [sql/customer_history.sql](sql/customer_history.sql)
 
-[![Register and land the batch, steps 1 to 5](workflow-1.svg)](workflow-1.svg)
+Diamonds show decisions, cylinders show storage and dashed arrows show retry paths. This design uses synthetic examples. Managed cloud services require separate validation.
 
-[Open full size](workflow-1.svg) · [Read the code](adf/PL_Main.json)
+### Storage and consumers
 
-### 2. Validate and merge transactions
+Banking retains CSV as Bronze. A client copy is optional. The historical customer model runs only when customer_path is supplied. UC means Unity Catalog. T stands for {catalog}.{schema}. The configured ADLS Gen2 root {lake_root} can be an address such as abfss://data@demo.dfs.core.windows.net/banking. Delta tables store Parquet data with a transaction log. Their physical paths depend on the catalog configuration.
 
-[![Validate and merge transactions, steps 6 to 10](workflow-2.svg)](workflow-2.svg)
-
-[Open full size](workflow-2.svg) · [Read the code](notebooks/lake.py)
-
-### 3. Apply late customer history
-
-[![Apply late customer history, steps 11 to 15](workflow-3.svg)](workflow-3.svg)
-
-[Open full size](workflow-3.svg) · [Read the code](sql/customer_history.sql)
+| Handoff | Writer | Location and format | Reader and purpose |
+|---|---|---|---|
+| Landing | Client or ADF Land | {lake_root}/{source_folder}/*.csv or {lake_root}/bronze/{batch_id}/*.csv · ADLS CSV | Databricks reads the selected folder, validates the header and parses transaction dates, products and decimal amounts. |
+| Rejects | Databricks validation | {lake_root}/quarantine/{run_id} · Delta | Reviewers can inspect original fields and rejection reasons. Quality gates can block publication. |
+| Versions | Databricks insert-only merge | T.event_versions · Delta with key, timestamp and row hash | The next run compares hashes before merging. Conflicting values at the same version stop the load. |
+| Silver | Databricks Delta MERGE | T.silver · Delta by transaction_id | Spark reads all current transactions for daily totals and the optional customer join. |
+| Daily Gold | Databricks aggregation | T.gold_daily · Delta overwrite by business_date and product_type | Databricks checks record_count and total_amount against Silver. A SQL dashboard can read 13 transactions worth 2,440.00 in the example. |
+| History input | Customer data owner | customer_path · CSV with effective dates | PySpark builds non-overlapping intervals. Each transaction must map to one customer version on its business date. |
+| Dimension | Databricks SCD Type 2 logic | T.dim_customer · Delta with customer_sk and validity interval | Analysts can join the dimension to facts by customer_sk to recover the historical segment. |
+| Fact | Databricks full snapshot merge | T.fact_activity · Delta by transaction_id | The merge refreshes keys and deletes obsolete facts. A proposed SQL report places B003 in Plus on January 2. |
+| Audit | Databricks notebook | {lake_root}/audit/{run_id} · JSON | Operations can inspect the run metrics. ADF receives a separate notebook result. |
+| Completion | ADF CommitBatch | Azure SQL dbo.file_batch · completed batch ID | The next pipeline checks the ID and skips an already completed delivery. |
 
 <details>
 <summary>Read all 15 steps as text</summary>
