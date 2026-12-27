@@ -8,6 +8,28 @@
 
 The Azure design tracks immutable ADLS folders in an Azure SQL batch ledger. ADF orchestrates Databricks processing across Bronze, Silver and Gold. Databricks SQL exposes daily totals for reporting.
 
+## Detailed workflow
+
+Follow the numbered steps down each panel. Side branches show controls, exceptions and recovery. The architecture describes the intended deployment. Sample results use synthetic records.
+
+### 1. Register and land the batch
+
+[![Register and land the batch, steps 1 to 5](workflow-1.svg)](workflow-1.svg)
+
+[Open full size](workflow-1.svg) · [Read the code](adf/PL_Main.json)
+
+### 2. Validate and merge transactions
+
+[![Validate and merge transactions, steps 6 to 10](workflow-2.svg)](workflow-2.svg)
+
+[Open full size](workflow-2.svg) · [Read the code](notebooks/lake.py)
+
+### 3. Apply late customer history
+
+[![Apply late customer history, steps 11 to 15](workflow-3.svg)](workflow-3.svg)
+
+[Open full size](workflow-3.svg) · [Read the code](sql/customer_history.sql)
+
 ## Performance and operations
 
 [100,000-row SQL comparison](evidence/README.md) · [Query plans and raw trials](evidence/benchmark.json) · [Terraform monitoring](infra/README.md)
@@ -75,21 +97,6 @@ Run `python src/check_sql.py` to execute the [reports](sql/analytics.sql) and [q
 Run `python src/benchmark.py` to time five fresh in-memory SQLite loads of 10,000 unique keys with varying dates, entities and amounts. Timing includes CSV reading, validation, merge and reconciliation. It excludes data generation, schema creation and CSV export. [Raw timings and versions](examples/benchmark.txt) vary by machine. See the [100,000-row run](examples/scale.txt) for a larger sample. Azure throughput remains unmeasured.
 
 ## Azure reference architecture
-
-~~~mermaid
-flowchart LR
- A["Client ADLS Gen2"] --> B["ADF approved copy"]
- B --> C["Bronze raw files"]
- D["controlled raw path"] -->|"No copy"| E["Databricks PySpark"]
- C --> E
- E --> F["Silver Delta MERGE"]
- F --> G["Gold banking summaries"]
- G --> H["Databricks SQL Warehouse"]
- H --> I["Analytics / Power BI"]
- E --> Q["Quarantine + audit"]
- G --> J["Azure SQL batch ledger"]
- J --> B
-~~~
 
 | Component | Purpose |
 |---|---|

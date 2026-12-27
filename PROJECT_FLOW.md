@@ -8,22 +8,46 @@
 
 ## 1. Follow the batch
 
-```mermaid
-flowchart TD
-    A["Immutable transaction folder"] --> B{"Batch already complete?"}
-    B -->|Yes| C["Skip replay"]
-    B -->|No| D["Read Bronze files"]
-    D --> E{"Validate transaction versions"}
-    E -->|Invalid row| Q["Quarantine"]
-    E -->|Conflict| X["Stop batch"]
-    E -->|Accepted| F["Silver transaction snapshot"]
-    G["Customer changes in effective date order"] --> H["Build SCD Type 2 intervals"]
-    H --> I["Match on customer and business date"]
-    F --> I
-    I --> J{"Exactly one match per transaction?"}
-    J -->|No| X
-    J -->|Yes| K["Publish dimension and refresh facts"]
-```
+Follow the numbered steps down each panel. Side branches show controls, exceptions and recovery. The architecture describes the intended deployment. Sample results use synthetic records.
+
+### 1. Register and land the batch
+
+[![Register and land the batch, steps 1 to 5](workflow-1.svg)](workflow-1.svg)
+
+[Open full size](workflow-1.svg) · [Read the code](adf/PL_Main.json)
+
+### 2. Validate and merge transactions
+
+[![Validate and merge transactions, steps 6 to 10](workflow-2.svg)](workflow-2.svg)
+
+[Open full size](workflow-2.svg) · [Read the code](notebooks/lake.py)
+
+### 3. Apply late customer history
+
+[![Apply late customer history, steps 11 to 15](workflow-3.svg)](workflow-3.svg)
+
+[Open full size](workflow-3.svg) · [Read the code](sql/customer_history.sql)
+
+<details>
+<summary>Read all 15 steps as text</summary>
+
+1. **Identify the input** — Supply an immutable batch ID, source folder and lake root. *Input* — The example uses full and incremental batches. Never reuse an ID for changed files.
+2. **Already complete?** — CheckBatch reads the Azure SQL file batch register. *Yes • skip* — Leave the published data unchanged. Only unprocessed batches enter Land.
+3. **Choose the landing route** — The Land pipeline evaluates the client_copy parameter. *Copy enabled* — Copy approved client files to the Bronze folder named by batch ID.
+4. **Resolve the CSV path** — Use the copied batch folder or the controlled source folder. *Copy disabled* — Read already landed files directly from source_folder. Keep the original batch.
+5. **Start Azure Databricks** — ADF passes the resolved path and optional customer history path. *Stop* — If landing or schema validation fails, leave the batch incomplete for retry.
+6. **Validate Bronze rows** — Check transaction ID, customer, product, dates and decimal amount. *Quarantine* — B005 has a malformed amount. B008 has a negative value. Retain the rejected rows.
+7. **Quality limits met?** — Reconcile raw rows with valid plus rejected rows and check the reject rate. *No • stop* — Investigate the run-specific quarantine and resolve the source issue.
+8. **Compare version hashes** — Check each ID and timestamp against the event ledger. *Conflict* — Stop on different payloads at the same version. Ignore exact copies of B002.
+9. **Merge Delta Silver** — Keep the latest version per ID and insert unseen late transactions. *Example* — B001 stays at 125.00 despite a stale value of 99.00. Late B009 adds 875.50.
+10. **Rebuild daily Gold** — Group by business date and product. Compare counts and amounts to Silver. *Sample result* — 13 unique transactions total 2,440.00. A mismatch blocks batch completion.
+11. **Customer feed supplied?** — With customer_path, read the complete effective-dated feed. *No • bypass* — Skip steps 12–14. Continue to audit and batch completion at step 15.
+12. **Build SCD Type 2 intervals** — Order changes per customer. LEAD supplies the exclusive end date. *Example* — CUST01 moves from Standard to Plus on January 2 and Premium on January 3.
+13. **Match by business date** — Join each transaction to the interval containing its business date. *Stop* — An empty or incomplete dimension or uncovered customer blocks publication.
+14. **Merge dimension and facts** — Refresh fact keys from the full Silver snapshot after dimension changes. *Correction* — B003 moves to Plus. Its amount stays 75.25. Replay both writes if the fact merge fails.
+15. **Audit and commit the batch** — Write run metrics. ADF calls CommitBatch only after notebook success. *Reporting* — Databricks SQL can serve the daily report. Check one current customer row and one fact per ID.
+
+</details>
 
 1. [ADF](adf/PL_Main.json) identifies the folder by `batch_id`. [The batch register](sql/control.sql) tracks completion. The optional client copy brings in external files. For already landed data, the project uses Bronze folders such as `full` and `incremental`.
 2. [The notebook](notebooks/etl.py) validates amounts, dates and keys. Modification time determines the current transaction. A different payload with the same ID and timestamp requires investigation.
