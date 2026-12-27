@@ -50,14 +50,192 @@ In the local runner, a malformed timestamp counts toward the rejection limit. On
 
 Use Python 3.10+ from the repository root. The scripts use the standard library and synthetic data.
 
-~~~bash
+### Check the Gold report
+
+Run this command from the repository root. It loads the synthetic files into a fresh SQLite database, prints Gold and tests the [walkthrough queries](PROJECT_FLOW.md). It does not change saved data.
+
+```bash
+python -u tests/test_workflow_output.py
+```
+
+**Observed output**
+
+```text
+business_date | category | record_count | total_cents
+2024-12-30 | Insurance | 1 | 87550
+2025-01-01 | Credit Card | 1 | 4050
+2025-01-01 | Savings | 1 | 12500
+2025-01-02 | Insurance | 1 | 7525
+2025-01-02 | Savings | 7 | 123375
+2025-01-03 | Credit Card | 1 | 3000
+2025-01-03 | Insurance | 1 | 6000
+.
+----------------------------------------------------------------------
+Ran 1 test in 0.005s
+
+OK
+```
+
+<details>
+<summary>Read the SQL and its result</summary>
+
+```sql
+SELECT * FROM gold ORDER BY business_date, category;
+```
+
+```text
+business_date | category | record_count | total_cents
+2024-12-30 | Insurance | 1 | 87550
+2025-01-01 | Credit Card | 1 | 4050
+2025-01-01 | Savings | 1 | 12500
+2025-01-02 | Insurance | 1 | 7525
+2025-01-02 | Savings | 7 | 123375
+2025-01-03 | Credit Card | 1 | 3000
+2025-01-03 | Insurance | 1 | 6000
+```
+
+</details>
+
+### Reproduce the local run
+
+These results use a clean checkout and Python 3.12. Amounts in cents use two decimal places. Runtime varies. The JSON excerpts omit duration and timestamp. The cloud workflow above describes the deployment design.
+
+Local command
+
+```bash
 python src/local_etl.py --batch full
+```
+
+**Observed output**
+
+```text
+{
+  "batch": "full.csv",
+  "status": "SUCCESS",
+  "reject_rate": 0.08333333333333333,
+  "raw": 12,
+  "valid": 11,
+  "rejected": 1,
+  "duplicates": 1,
+  "silver_count": 10,
+  "silver_total_cents": 131725,
+  "watermark": "1900-01-01T00:00:00",
+  "sla_breached": false
+}
+```
+
+Local command
+
+```bash
 python src/local_etl.py --batch incremental
+```
+
+**Observed output**
+
+```text
+{
+  "batch": "incremental.csv",
+  "status": "SUCCESS",
+  "reject_rate": 0.125,
+  "raw": 8,
+  "valid": 7,
+  "rejected": 1,
+  "duplicates": 2,
+  "silver_count": 13,
+  "silver_total_cents": 244000,
+  "watermark": "1900-01-01T00:00:00",
+  "sla_breached": false
+}
+```
+
+Rebuild the customer intervals in memory
+
+```bash
 python src/history.py
+```
+
+**Observed output**
+
+```text
+B009 ****01 2024-12-30 Standard 87550
+B001 ****01 2025-01-01 Standard 12500
+B002 ****02 2025-01-01 Standard 4050
+B003 ****01 2025-01-02 Plus 7525
+B004 ****03 2025-01-02 Premium 20000
+B010 ****00 2025-01-02 Standard 25250
+B011 ****01 2025-01-02 Plus 13225
+B012 ****02 2025-01-02 Standard 14425
+B013 ****03 2025-01-02 Premium 15625
+B014 ****04 2025-01-02 Plus 16825
+B015 ****00 2025-01-02 Standard 18025
+B006 ****02 2025-01-03 Standard 3000
+B007 ****01 2025-01-03 Premium 6000
+```
+
+Run the local suite, including the workflow output check
+
+```bash
 python -m unittest discover -s tests -v
+```
+
+**Observed output summary**
+
+```text
+Ran 24 tests in 0.496s
+
+OK
+```
+
+Local command
+
+```bash
 python src/pipeline.py --environment test
+```
+
+**Observed output**
+
+```text
+{
+  "batch": "full.csv",
+  "status": "SUCCESS",
+  "reject_rate": 0.08333333333333333,
+  "raw": 12,
+  "valid": 11,
+  "rejected": 1,
+  "duplicates": 1,
+  "silver_count": 10,
+  "silver_total_cents": 131725,
+  "watermark": "1900-01-01T00:00:00",
+  "sla_breached": false,
+  "attempt": 1
+}
+{
+  "batch": "incremental.csv",
+  "status": "SUCCESS",
+  "reject_rate": 0.125,
+  "raw": 8,
+  "valid": 7,
+  "rejected": 1,
+  "duplicates": 2,
+  "silver_count": 13,
+  "silver_total_cents": 244000,
+  "watermark": "1900-01-01T00:00:00",
+  "sla_breached": false,
+  "attempt": 1
+}
+```
+
+Local command
+
+```bash
 python src/check_sql.py
-~~~
+```
+
+**Observed output**
+
+```text
+SQL checks passed for 7 daily groups and 3 categories
+```
 
 The main script writes to `output/`. Use a fresh directory with `--output` for a clean run. Both batches must use the same directory. The scenario script runs in memory.
 

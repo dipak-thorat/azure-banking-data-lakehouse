@@ -14,7 +14,11 @@
 
 Diamonds show decisions, cylinders show storage and dashed arrows show retry paths. This design uses synthetic examples. Managed cloud services require separate validation.
 
+Run `python tests/test_workflow_output.py` from the repository root to check the SQL results below against fresh synthetic data.
+
 ### Storage and consumers
+
+The history demo loads the customer change file in memory. The notebook runs this branch only when customer_path is supplied. Daily Gold is written before that branch, so a failed customer join can leave daily totals updated while the batch remains incomplete.
 
 Banking retains CSV as Bronze. A client copy is optional. The historical customer model runs only when customer_path is supplied. UC means Unity Catalog. T stands for {catalog}.{schema}. The configured ADLS Gen2 root {lake_root} can be an address such as abfss://data@demo.dfs.core.windows.net/banking. Delta tables store Parquet data with a transaction log. Their physical paths depend on the catalog configuration.
 
@@ -89,7 +93,14 @@ LEFT JOIN history h ON s.entity = h.customer_id
 WHERE s.id = 'B003';
 ```
 
-Expected row after the correction is `B003 | 2025-01-02 | Plus | 7525`. The following check against the local views should return zero rows.
+**Observed SQLite output**
+
+```text
+id | business_date | segment | amount_cents
+B003 | 2025-01-02 | Plus | 7525
+```
+
+The following check against the local views should return zero rows.
 
 ```sql
 SELECT s.id, COUNT(d.customer_sk) AS matches
@@ -98,6 +109,13 @@ LEFT JOIN fact_activity f ON f.transaction_id = s.id
 LEFT JOIN dim_customer d ON d.customer_sk = f.customer_sk
 GROUP BY s.id
 HAVING COUNT(d.customer_sk) <> 1;
+```
+
+**Observed SQLite output**
+
+```text
+id | matches
+(0 rows)
 ```
 
 ## 4. Reconcile the money independently
