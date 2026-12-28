@@ -1,6 +1,6 @@
 # Banking lakehouse and customer history
 
-[![Pipeline checks](https://github.com/thoratdataengineer-gif/azure-banking-data-lakehouse/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/thoratdataengineer-gif/azure-banking-data-lakehouse/actions/workflows/ci.yml) · [Dipak Thorat](https://www.linkedin.com/in/dipak-thorat-12aug91/)
+[![Pipeline checks](https://github.com/dipak-thorat/azure-banking-data-lakehouse/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dipak-thorat/azure-banking-data-lakehouse/actions/workflows/ci.yml) · [Dipak Thorat](https://www.linkedin.com/in/dipak-thorat-12aug91/)
 
 **[Project flow and worked example](PROJECT_FLOW.md)** · See why B003 changes customer segment while the transaction amount stays fixed.
 
